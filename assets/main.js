@@ -1099,6 +1099,15 @@ function viewPlaces(trip) {
   const visited = active.filter((p) => p.visited).length;
   const query = placesQuery.trim().toLowerCase();
 
+  // Опорное место для расстояний: выбранное вручную или геолокация.
+  const originOptions = [
+    ...((trip.activities || []).filter((a) => a.lat && a.lon).map((a) => ({ key: `act:${a.id}`, label: `Пункт: ${a.title}`, lat: a.lat, lon: a.lon }))),
+    ...(places.filter((p) => p.lat && p.lon).map((p) => ({ key: `plc:${p.id}`, label: `Место: ${p.title}`, lat: p.lat, lon: p.lon }))),
+  ];
+  const originKey = state.settings.placesOrigin || '';
+  const chosen = originOptions.find((o) => o.key === originKey) || null;
+  const origin = chosen || myLocation;
+
   const planned = new Map();
   for (const a of trip.activities || []) {
     if (a.date) planned.set(a.title.toLowerCase(), a.date);
@@ -1109,15 +1118,15 @@ function viewPlaces(trip) {
   ));
   if (placesFilter === 'unvisited') visible = visible.filter((p) => !p.visited);
 
-  if (myLocation) {
-    const withDistance = visible.map((p) => ({ p, km: distanceKm(myLocation, p) }));
+  if (origin) {
+    const withDistance = visible.map((p) => ({ p, km: distanceKm(origin, p) }));
     withDistance.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
     visible = withDistance.map((x) => x.p);
   }
 
   const rows = visible.length
     ? visible.map((p) => {
-        const km = myLocation ? distanceKm(myLocation, p) : null;
+        const km = origin ? distanceKm(origin, p) : null;
         const day = planned.get(p.title.toLowerCase());
         return `
         <div class="place-item ${p.visited ? 'done' : ''}" data-title="${esc(p.title.toLowerCase())}" data-comment="${esc((p.comment || '').toLowerCase())}">
@@ -1151,6 +1160,15 @@ function viewPlaces(trip) {
       <button type="button" data-places-filter="unvisited" class="${placesFilter === 'unvisited' ? 'active' : ''}">Непосещённые</button>
     </div>
 
+    ${originOptions.length ? `
+      <div class="field">
+        <label>Считать расстояние от</label>
+        <select data-places-origin>
+          <option value="">— не считать —</option>
+          ${originOptions.map((o) => `<option value="${o.key}" ${o.key === originKey ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+      </div>` : ''}
+
     <div class="row2" style="margin-bottom:12px">
       <button class="btn small" type="button" data-action="my-location">${myLocation ? 'Обновить геопозицию' : 'Я здесь'}</button>
       ${visible.filter((p) => p.lat && p.lon).length >= 2
@@ -1178,6 +1196,12 @@ function bindPlaces() {
       const hay = `${item.dataset.title || ''} ${item.dataset.comment || ''}`;
       item.classList.toggle('hidden', Boolean(q) && !hay.includes(q));
     });
+  });
+
+  document.querySelector('[data-places-origin]')?.addEventListener('change', (event) => {
+    state.settings.placesOrigin = event.target.value;
+    saveState(state);
+    render(true);
   });
 
   document.querySelectorAll('[data-places-filter]').forEach((btn) => {
@@ -1265,6 +1289,15 @@ function openPlaceForm(trip, place) {
         <textarea name="comment" maxlength="1000" placeholder="Чем интересно, часы работы, как добраться">${esc(p.comment || '')}</textarea>
       </div>
       <div class="field">
+        <label>Точка на карте (для расстояний)</label>
+        <input name="geo" placeholder="Найди адрес или место" autocomplete="off">
+        <input type="hidden" name="lat" value="${p.lat ?? ''}">
+        <input type="hidden" name="lon" value="${p.lon ?? ''}">
+        <div class="suggest" hidden></div>
+        <p class="small-note" data-geo-state style="margin-top:8px">${p.lat ? 'Точка задана: ' + esc(p.lat + ', ' + p.lon) : 'Пока без координат'}</p>
+        <button type="button" class="btn small" data-geo-clear ${p.lat ? '' : 'hidden'}>Убрать точку</button>
+      </div>
+      <div class="field">
         <label>Ссылка на карту (необязательно)</label>
         <input name="url" value="${esc(p.url || '')}" placeholder="https://maps.apple.com/..." maxlength="500">
       </div>`,
@@ -1274,6 +1307,8 @@ function openPlaceForm(trip, place) {
       const v = formValues(data);
       if (!v.title) return false;
 
+      const coords = (v.lat && v.lon) ? { lat: Number(v.lat), lon: Number(v.lon) } : {};
+
       if (isNew) {
         trip.places.push({
           id: uid('plc'),
@@ -1281,14 +1316,17 @@ function openPlaceForm(trip, place) {
           title: v.title,
           comment: v.comment || '',
           url: v.url || '',
-          lat: null,
-          lon: null,
+          ...coords,
+          lat: coords.lat ?? null,
+          lon: coords.lon ?? null,
           visited: false,
         });
       } else {
         place.title = v.title;
         place.comment = v.comment || '';
         place.url = v.url || '';
+        if (coords.lat) { place.lat = coords.lat; place.lon = coords.lon; }
+        else { place.lat = null; place.lon = null; }
       }
       persist(true);
     },
@@ -1297,6 +1335,68 @@ function openPlaceForm(trip, place) {
       persist(true);
     },
   });
+
+  const sheet = document.querySelector('.sheet');
+  if (!sheet) return;
+
+  const geoInput = sheet.querySelector('input[name="geo"]');
+  const latInput = sheet.querySelector('input[name="lat"]');
+  const lonInput = sheet.querySelector('input[name="lon"]');
+  const suggest = sheet.querySelector('.suggest');
+  const state = sheet.querySelector('[data-geo-state]');
+  const clearBtn = sheet.querySelector('[data-geo-clear]');
+  if (!geoInput || !suggest) return;
+
+  let timer = null;
+  let seq = 0;
+
+  const hide = () => { suggest.hidden = true; suggest.innerHTML = ''; };
+  const showState = () => {
+    const has = Boolean(latInput.value && lonInput.value);
+    state.textContent = has ? `Точка задана: ${Number(latInput.value).toFixed(5)}, ${Number(lonInput.value).toFixed(5)}` : 'Пока без координат';
+    clearBtn.hidden = !has;
+  };
+
+  clearBtn?.addEventListener('click', () => {
+    latInput.value = '';
+    lonInput.value = '';
+    geoInput.value = '';
+    showState();
+  });
+
+  geoInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    const query = geoInput.value.trim();
+    if (query.length < 3) { hide(); return; }
+
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      try {
+        const items = await searchPlaces(query);
+        if (mine !== seq) return;
+        if (!items.length) { hide(); return; }
+
+        suggest.innerHTML = items.map((item, i) => `
+          <button type="button" data-i="${i}">${esc(item.name)}${item.short ? `<span class="sub">${esc(item.short)}</span>` : ''}</button>`).join('');
+        suggest.hidden = false;
+
+        suggest.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = items[Number(btn.dataset.i)];
+            latInput.value = item.lat;
+            lonInput.value = item.lon;
+            geoInput.value = item.name;
+            hide();
+            showState();
+          });
+        });
+      } catch {
+        hide();
+      }
+    }, 350);
+  });
+
+  showState();
 }
 
 function openPlaceDetails(trip, placeId) {
@@ -3009,7 +3109,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.25<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.26<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
