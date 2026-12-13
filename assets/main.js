@@ -991,7 +991,6 @@ function bindConverter() {
 
 let placesQuery = '';
 let placesFilter = 'all';
-let myLocation = null;
 let placesGroup = '';
 
 function placeGroup(place) {
@@ -1099,15 +1098,6 @@ function viewPlaces(trip) {
   const visited = active.filter((p) => p.visited).length;
   const query = placesQuery.trim().toLowerCase();
 
-  // Опорное место для расстояний: выбранное вручную или геолокация.
-  const originOptions = [
-    ...((trip.activities || []).filter((a) => a.lat && a.lon).map((a) => ({ key: `act:${a.id}`, label: `Пункт: ${a.title}`, lat: a.lat, lon: a.lon }))),
-    ...(places.filter((p) => p.lat && p.lon).map((p) => ({ key: `plc:${p.id}`, label: `Место: ${p.title}`, lat: p.lat, lon: p.lon }))),
-  ];
-  const originKey = state.settings.placesOrigin || '';
-  const chosen = originOptions.find((o) => o.key === originKey) || null;
-  const origin = chosen || myLocation;
-
   const planned = new Map();
   for (const a of trip.activities || []) {
     if (a.date) planned.set(a.title.toLowerCase(), a.date);
@@ -1118,15 +1108,8 @@ function viewPlaces(trip) {
   ));
   if (placesFilter === 'unvisited') visible = visible.filter((p) => !p.visited);
 
-  if (origin) {
-    const withDistance = visible.map((p) => ({ p, km: distanceKm(origin, p) }));
-    withDistance.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
-    visible = withDistance.map((x) => x.p);
-  }
-
   const rows = visible.length
     ? visible.map((p) => {
-        const km = origin ? distanceKm(origin, p) : null;
         const day = planned.get(p.title.toLowerCase());
         return `
         <div class="place-item ${p.visited ? 'done' : ''}" data-title="${esc(p.title.toLowerCase())}" data-comment="${esc((p.comment || '').toLowerCase())}">
@@ -1134,7 +1117,7 @@ function viewPlaces(trip) {
           <button class="place-body" data-action="open-place" data-id="${esc(p.id)}">
             <span class="nm">${esc(p.title)}</span>
             ${p.comment ? `<span class="cm">${esc(p.comment)}</span>` : ''}
-            ${km != null || day ? `<span class="tiny muted" style="display:block;margin-top:2px">${km != null ? '📏 ' + esc(fmtDistance(km)) + ' от вас' : ''}${km != null && day ? ' · ' : ''}${day ? 'в плане: ' + esc(fmtDayShort(day)) : ''}</span>` : ''}
+            ${day ? `<span class="tiny muted" style="display:block;margin-top:2px">в плане: ${esc(fmtDayShort(day))}</span>` : ''}
           </button>
           ${p.lat ? `<span class="pin">📍</span>` : ''}
         </div>`;
@@ -1160,21 +1143,8 @@ function viewPlaces(trip) {
       <button type="button" data-places-filter="unvisited" class="${placesFilter === 'unvisited' ? 'active' : ''}">Непосещённые</button>
     </div>
 
-    ${originOptions.length ? `
-      <div class="field">
-        <label>Считать расстояние от</label>
-        <select data-places-origin>
-          <option value="">— не считать —</option>
-          ${originOptions.map((o) => `<option value="${o.key}" ${o.key === originKey ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
-        </select>
-      </div>` : ''}
-
-    <div class="row2" style="margin-bottom:12px">
-      <button class="btn small" type="button" data-action="my-location">${myLocation ? 'Обновить геопозицию' : 'Я здесь'}</button>
-      ${visible.filter((p) => p.lat && p.lon).length >= 2
-        ? '<button class="btn small" type="button" data-action="places-map">Все на карте</button>'
-        : '<span></span>'}
-    </div>
+    ${visible.filter((p) => p.lat && p.lon).length >= 2 ? `
+      <button class="btn small block" style="margin-bottom:12px" data-action="places-map">Все на карте</button>` : ''}
 
     <div class="card" style="padding:0">${rows}</div>
 
@@ -1196,12 +1166,6 @@ function bindPlaces() {
       const hay = `${item.dataset.title || ''} ${item.dataset.comment || ''}`;
       item.classList.toggle('hidden', Boolean(q) && !hay.includes(q));
     });
-  });
-
-  document.querySelector('[data-places-origin]')?.addEventListener('change', (event) => {
-    state.settings.placesOrigin = event.target.value;
-    saveState(state);
-    render(true);
   });
 
   document.querySelectorAll('[data-places-filter]').forEach((btn) => {
@@ -1560,38 +1524,6 @@ document.addEventListener('click', (e) => {
     case 'import-places':
       document.querySelector('[data-places-file]')?.click();
       break;
-
-    case 'my-location': {
-      const locBtn = el;
-      locBtn.disabled = true;
-      const label = locBtn.textContent;
-      locBtn.textContent = 'Определяю…';
-
-      if (!navigator.geolocation) {
-        toast('Геолокация недоступна', true);
-        locBtn.disabled = false;
-        locBtn.textContent = label;
-        break;
-      }
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          myLocation = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-          render(true);
-          toast('Местоположение определено');
-        },
-        (err) => {
-          const reason = err?.code === 1
-            ? 'разрешение отклонено'
-            : (err?.code === 2 ? 'недоступно' : 'таймаут');
-          toast(`Геолокация: ${reason}`, true);
-          locBtn.disabled = false;
-          locBtn.textContent = label;
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 180000 },
-      );
-      break;
-    }
 
     case 'places-map': {
       if (!trip) break;
@@ -3109,7 +3041,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.26<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.28<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
@@ -3192,23 +3124,6 @@ function openSettings() {
 }
 
 /* ---------- Утилиты ---------- */
-
-function distanceKm(a, b) {
-  if (!a?.lat || !a?.lon || !b?.lat || !b?.lon) return null;
-  const R = 6371;
-  const dLat = (b.lat - a.lat) * Math.PI / 180;
-  const dLon = (b.lon - a.lon) * Math.PI / 180;
-  const la1 = a.lat * Math.PI / 180;
-  const la2 = b.lat * Math.PI / 180;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-function fmtDistance(km) {
-  if (km == null) return '';
-  if (km < 1) return `${Math.round(km * 1000)} м`;
-  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(km)} км`;
-}
 
 function rateNote(expense) {
   const rate = Number(expense.rate) || (expense.amount ? expense.base / expense.amount : 0);
