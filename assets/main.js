@@ -1098,6 +1098,16 @@ function viewPlaces(trip) {
   const visited = active.filter((p) => p.visited).length;
   const query = placesQuery.trim().toLowerCase();
 
+  // Отель, в котором сегодня: по датам заезда/выезда. Иначе первый с координатами.
+  const today = todayIso();
+  const staysWithCoords = (trip.activities || []).filter((a) => a.category === 'stay' && a.lat && a.lon);
+  const activeStay = staysWithCoords.find((a) => {
+    const from = a.details?.checkIn;
+    const to = a.details?.checkOut;
+    if (from && to) return from <= today && today < to;
+    return a.date === today;
+  }) || staysWithCoords[0] || null;
+
   const planned = new Map();
   for (const a of trip.activities || []) {
     if (a.date) planned.set(a.title.toLowerCase(), a.date);
@@ -1108,8 +1118,15 @@ function viewPlaces(trip) {
   ));
   if (placesFilter === 'unvisited') visible = visible.filter((p) => !p.visited);
 
+  if (activeStay) {
+    const withDistance = visible.map((p) => ({ p, km: distanceKm(activeStay, p) }));
+    withDistance.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
+    visible = withDistance.map((x) => x.p);
+  }
+
   const rows = visible.length
     ? visible.map((p) => {
+        const km = activeStay ? distanceKm(activeStay, p) : null;
         const day = planned.get(p.title.toLowerCase());
         return `
         <div class="place-item ${p.visited ? 'done' : ''}" data-title="${esc(p.title.toLowerCase())}" data-comment="${esc((p.comment || '').toLowerCase())}">
@@ -1117,7 +1134,7 @@ function viewPlaces(trip) {
           <button class="place-body" data-action="open-place" data-id="${esc(p.id)}">
             <span class="nm">${esc(p.title)}</span>
             ${p.comment ? `<span class="cm">${esc(p.comment)}</span>` : ''}
-            ${day ? `<span class="tiny muted" style="display:block;margin-top:2px">в плане: ${esc(fmtDayShort(day))}</span>` : ''}
+            ${km != null || day ? `<span class="tiny muted" style="display:block;margin-top:2px">${km != null ? '📏 ' + esc(fmtDistance(km)) + ' от отеля' : ''}${km != null && day ? ' · ' : ''}${day ? 'в плане: ' + esc(fmtDayShort(day)) : ''}</span>` : ''}
           </button>
           ${p.lat ? `<span class="pin">📍</span>` : ''}
         </div>`;
@@ -3041,7 +3058,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.28<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.29<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
@@ -3124,6 +3141,23 @@ function openSettings() {
 }
 
 /* ---------- Утилиты ---------- */
+
+function distanceKm(a, b) {
+  if (!a?.lat || !a?.lon || !b?.lat || !b?.lon) return null;
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLon = (b.lon - a.lon) * Math.PI / 180;
+  const la1 = a.lat * Math.PI / 180;
+  const la2 = b.lat * Math.PI / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function fmtDistance(km) {
+  if (km == null) return '';
+  if (km < 1) return `${Math.round(km * 1000)} м`;
+  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(km)} км`;
+}
 
 function rateNote(expense) {
   const rate = Number(expense.rate) || (expense.amount ? expense.base / expense.amount : 0);
