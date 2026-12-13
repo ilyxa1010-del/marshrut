@@ -68,7 +68,7 @@ export function uid(prefix = 'id') {
 export function defaultState() {
   return {
     v: 1,
-    settings: { rates: { RUB: 1 }, ratesUpdated: null, baseCurrency: 'RUB', rateHistory: [], customRates: {}, rateMode: 'auto', imageProvider: 'bing', mapProvider: 'apple' },
+    settings: { rates: { RUB: 1 }, ratesUpdated: null, baseCurrency: 'RUB', rateHistory: [], customRates: {}, rateMode: 'auto', placesOrigin: '', imageProvider: 'bing', mapProvider: 'apple' },
     trips: [],
     // Синхронизация: что изменено локально, что удалено, докуда дочитали облако.
     dirty: [],
