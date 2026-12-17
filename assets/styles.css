@@ -605,9 +605,9 @@ a { color: var(--accent); }
   font-size: 16px;
 }
 .field textarea { min-height: 90px; resize: vertical; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .fx-card .row2 .btn { font-size: 12px; padding: 0 6px; white-space: nowrap; }
-.field .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .fx-card .row2 .btn { font-size: 12px; padding: 0 6px; white-space: nowrap; }
 
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
