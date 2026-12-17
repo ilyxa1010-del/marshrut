@@ -3058,7 +3058,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.30<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.31<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
