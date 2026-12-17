@@ -1,5 +1,5 @@
 // Оффлайн-кэш. Меняешь файлы — поднимай версию.
-const VERSION = 'marshrut-v78';
+const VERSION = 'marshrut-v79';
 const ASSETS = [
   './',
   './index.html',
