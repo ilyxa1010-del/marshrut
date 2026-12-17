@@ -2463,8 +2463,8 @@ function openActivityForm(trip, act, date) {
     <div class="field">
       <label>Дата и время</label>
       <div class="row2">
-        <input type="date" name="date" value="${esc(act?.date || date)}" min="${esc(trip.start)}" max="${esc(trip.end)}" required>
-        <input type="time" name="time" value="${esc(a.time || '')}">
+        <div class="dt-cell"><input type="date" name="date" value="${esc(act?.date || date)}" min="${esc(trip.start)}" max="${esc(trip.end)}" required></div>
+        <div class="dt-cell"><input type="time" name="time" value="${esc(a.time || '')}"></div>
       </div>
       <button type="button" class="btn block" style="margin-top:8px" data-ics>Добавить в календарь</button>
     </div>
@@ -3058,7 +3058,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.31<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.32<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
