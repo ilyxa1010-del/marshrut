@@ -596,7 +596,7 @@ a { color: var(--accent); }
 }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
 .field input[type="time"] { max-width: 200px; }
-.field .row2 input, .field .row2 select { max-width: none; width: 100%; }
+.field .row2 input, .field .row2 select { max-width: none; width: 100%; min-width: 0; }
 
 .field .row2 input[type="date"], .field .row2 input[type="time"] {
   height: 48px;
