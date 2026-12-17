@@ -604,6 +604,22 @@ a { color: var(--accent); }
   padding: 0 12px;
   font-size: 16px;
 }
+
+.row2 .dt-cell, .field .row2 .dt-cell { min-width: 0; overflow: hidden; }
+.dt-cell input[type="date"], .dt-cell input[type="time"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 12px;
+  font-size: 16px;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.dt-cell input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .field textarea { min-height: 90px; resize: vertical; }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .fx-card .row2 .btn { font-size: 12px; padding: 0 6px; white-space: nowrap; }
