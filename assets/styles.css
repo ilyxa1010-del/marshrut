@@ -615,20 +615,18 @@ a { color: var(--accent); }
   min-height: 46px;
   padding: 0 12px;
   font-size: 16px;
-  text-align: left;
+  text-align: center;
   -webkit-appearance: none;
   appearance: none;
 }
-.dt-cell input[type="date"]::-webkit-date-and-time-value { text-align: left; }
-
 .dt-cell input[type="date"]::-webkit-date-and-time-value,
 .dt-cell input[type="time"]::-webkit-date-and-time-value {
-  text-align: left !important;
-  justify-content: flex-start !important;
-  display: flex !important;
+  text-align: center;
+  justify-content: center;
+  display: flex;
 }
 .dt-cell input[type="date"], .dt-cell input[type="time"] {
-  text-align: left !important;
+  text-align: center;
 }
 .field textarea { min-height: 90px; resize: vertical; }
 .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
