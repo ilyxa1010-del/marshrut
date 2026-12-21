@@ -1955,6 +1955,47 @@ function timezoneOptions(selected) {
     .join('');
 }
 
+/* Поля даты и времени: рисуем свой текст и иконку, а нативный input лежит
+   прозрачным слоем сверху и открывает системный выбор. Вёрстка не зависит
+   от внутренних размеров WebKit-виджета. */
+const DT_CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+const DT_CLOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
+
+function fmtDayInput(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : (iso || '');
+}
+
+function dtPlaceholder(type) {
+  return type === 'date' ? 'дд.мм.гггг' : '--:--';
+}
+
+function dtField({ type, name, value = '', min = '', max = '', required = false, label = '' }) {
+  const v = value || '';
+  const shown = v ? (type === 'date' ? fmtDayInput(v) : v) : dtPlaceholder(type);
+  const attrs = [
+    required ? 'required' : '',
+    min ? `min="${esc(min)}"` : '',
+    max ? `max="${esc(max)}"` : '',
+    `aria-label="${esc(label || (type === 'date' ? 'Дата' : 'Время'))}"`,
+  ].filter(Boolean).join(' ');
+  return `<div class="dtf">
+    <span class="dtf-val${v ? '' : ' empty'}" data-dtf-val>${esc(shown)}</span>
+    <span class="dtf-ico">${type === 'date' ? DT_CAL_ICON : DT_CLOCK_ICON}</span>
+    <input class="dtf-input" type="${type}" name="${esc(name)}" value="${esc(v)}" ${attrs}>
+  </div>`;
+}
+
+function syncDtField(input) {
+  const box = input.closest('.dtf');
+  if (!box) return;
+  const out = box.querySelector('[data-dtf-val]');
+  if (!out) return;
+  const v = input.value || '';
+  out.textContent = v ? (input.type === 'date' ? fmtDayInput(v) : v) : dtPlaceholder(input.type);
+  out.classList.toggle('empty', !v);
+}
+
 function detailFields(category, details = {}) {
   const d = details || {};
   const wrap = (inner) => `<div class="detail-fields">${inner}</div>`;
@@ -1968,11 +2009,11 @@ function detailFields(category, details = {}) {
       <div class="row2">
         <div class="field">
           <label>Вылет</label>
-          <input type="time" name="d_depTime" value="${esc(d.depTime || '')}">
+          ${dtField({ type: 'time', name: 'd_depTime', value: d.depTime, label: 'Время вылета' })}
         </div>
         <div class="field">
           <label>Прилёт</label>
-          <input type="time" name="d_arrTime" value="${esc(d.arrTime || '')}">
+          ${dtField({ type: 'time', name: 'd_arrTime', value: d.arrTime, label: 'Время прилёта' })}
         </div>
       </div>`);
   }
@@ -1996,11 +2037,11 @@ function detailFields(category, details = {}) {
       <div class="row2">
         <div class="field">
           <label>Отправление</label>
-          <input type="time" name="d_depTime" value="${esc(d.depTime || '')}">
+          ${dtField({ type: 'time', name: 'd_depTime', value: d.depTime, label: 'Время отправления' })}
         </div>
         <div class="field">
           <label>Прибытие</label>
-          <input type="time" name="d_arrTime" value="${esc(d.arrTime || '')}">
+          ${dtField({ type: 'time', name: 'd_arrTime', value: d.arrTime, label: 'Время прибытия' })}
         </div>
       </div>`);
   }
@@ -2010,11 +2051,11 @@ function detailFields(category, details = {}) {
       <div class="row2">
         <div class="field">
           <label>Заезд</label>
-          <input type="date" name="d_checkIn" value="${esc(d.checkIn || '')}">
+          ${dtField({ type: 'date', name: 'd_checkIn', value: d.checkIn, label: 'Дата заезда' })}
         </div>
         <div class="field">
           <label>Выезд</label>
-          <input type="date" name="d_checkOut" value="${esc(d.checkOut || '')}">
+          ${dtField({ type: 'date', name: 'd_checkOut', value: d.checkOut, label: 'Дата выезда' })}
         </div>
       </div>
       <p class="small-note" style="margin:-6px 0 0">Отель появится в каждом дне с заезда по выезд.</p>`);
@@ -2135,8 +2176,8 @@ function openTripForm(trip) {
     <div class="field">
       <label>Даты</label>
       <div class="row2">
-        <input type="date" name="start" value="${esc(t.start)}" required>
-        <input type="date" name="end" value="${esc(t.end)}" required>
+        ${dtField({ type: 'date', name: 'start', value: t.start, required: true, label: 'Дата начала поездки' })}
+        ${dtField({ type: 'date', name: 'end', value: t.end, required: true, label: 'Дата окончания поездки' })}
       </div>
     </div>
     <div class="field">
@@ -2463,8 +2504,8 @@ function openActivityForm(trip, act, date) {
     <div class="field">
       <label>Дата и время</label>
       <div class="row2">
-        <div class="dt-cell"><input type="date" name="date" value="${esc(act?.date || date)}" min="${esc(trip.start)}" max="${esc(trip.end)}" required></div>
-        <div class="dt-cell"><input type="time" name="time" value="${esc(a.time || '')}"></div>
+        ${dtField({ type: 'date', name: 'date', value: act?.date || date, min: trip.start, max: trip.end, required: true, label: 'Дата' })}
+        ${dtField({ type: 'time', name: 'time', value: a.time || '', label: 'Время' })}
       </div>
       <button type="button" class="btn block" style="margin-top:8px" data-ics>Добавить в календарь</button>
     </div>
@@ -2852,7 +2893,7 @@ function openExpenseForm(trip, exp, preset = {}) {
     <div data-detail-slot>${detailFields(e.category, e.details)}</div>
     <div class="field">
       <label>Дата</label>
-      <input type="date" name="date" value="${esc(e.date)}" min="${esc(trip.start)}" max="${esc(trip.end)}" required>
+      ${dtField({ type: 'date', name: 'date', value: e.date, min: trip.start, max: trip.end, required: true, label: 'Дата' })}
     </div>
 
     <div class="purchase-info hidden" data-purchase-info></div>
@@ -3058,7 +3099,7 @@ function openSettings() {
     <div class="danger-zone">
       <button class="btn small danger" type="button" data-wipe>Удалить все данные</button>
     </div>
-    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.34<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
+    <p class="small-note" style="margin-top:16px">Маршрут · версия 5.35<br>На iPhone: Safari → Поделиться → «На экран Домой».</p>`;
 
   openSheet({
     title: 'Настройки',
@@ -3309,3 +3350,13 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   if (!document.hidden && syncReady()) syncNow({ silent: true });
 }, 120_000);
+
+// Подпись у полей даты и времени: обновляем по мере выбора.
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('dtf-input')) syncDtField(t);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('dtf-input')) syncDtField(t);
+});
