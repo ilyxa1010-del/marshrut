@@ -1,0 +1,35 @@
+{
+  "id": "./",
+  "name": "Маршрут · демо",
+  "short_name": "Маршрут Демо",
+  "description": "Демо-версия планировщика путешествий: маршрут по дням, бюджет, сборы и новые инфографичные карточки.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./#/trip/demo-ist/overview",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#F3EEE5",
+  "theme_color": "#F3EEE5",
+  "categories": ["travel", "productivity", "finance"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "План по дням",
+      "short_name": "План",
+      "url": "./#/trip/demo-ist/plan",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Деньги",
+      "short_name": "Деньги",
+      "url": "./#/trip/demo-ist/money",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
