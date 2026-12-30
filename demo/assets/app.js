@@ -2058,6 +2058,45 @@ window.addEventListener('appinstalled', () => {
   toast('Приложение установлено');
 });
 
+/* Подпапка /demo/ лежит внутри области основного service worker (/marshrut/).
+   Первый заход в демо он обрабатывает сам и может записать наш index.html
+   в свой офлайн-кэш как главную страницу. Возвращаем туда настоящий index
+   основного приложения, чтобы его офлайн-режим не пострадал. */
+async function repairHostIndexCache() {
+  try {
+    const controller = navigator.serviceWorker?.controller;
+    if (!controller) return;
+    const demoRoot = new URL('../', import.meta.url).pathname;
+    const controllerUrl = new URL(controller.scriptURL);
+    if (controllerUrl.pathname.startsWith(demoRoot)) return;
+
+    const hostIndexUrl = new URL('index.html', controllerUrl).href;
+    const damaged = [];
+    for (const key of await caches.keys()) {
+      const cache = await caches.open(key);
+      const hit = await cache.match(hostIndexUrl);
+      if (!hit) continue;
+      const body = await hit.text();
+      if (body.includes('assets/app.js') || body.includes('Маршрут · демо')) damaged.push(cache);
+    }
+    if (!damaged.length) return;
+
+    // ?repair — чтобы основной SW не отдал из кэша тот же испорченный index.
+    const res = await fetch(`${hostIndexUrl}?repair=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const html = await res.text();
+    if (!html.includes('assets/main.js')) return;
+    for (const cache of damaged) {
+      await cache.put(
+        new Request(hostIndexUrl),
+        new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+      );
+    }
+  } catch { /* для демо не критично */ }
+}
+
+repairHostIndexCache();
+
 /* ───────── Личный кабинет и синхронизация ───────── */
 
 function syncOwner() {

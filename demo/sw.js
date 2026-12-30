@@ -1,5 +1,5 @@
 // Офлайн-кэш демо-версии. У демо свой префикс, чтобы не конфликтовать с основным «Маршрутом».
-const VERSION = 'marshrut-demo-v2';
+const VERSION = 'marshrut-demo-v3';
 const ASSETS = [
   './',
   './index.html',
